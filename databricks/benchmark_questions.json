@@ -1,0 +1,86 @@
+[
+  {
+    "id": "Q01",
+    "profil": "National",
+    "intent": "nb_candidats",
+    "question": "Combien de candidats ont été évalués ?",
+    "reference_sql": "SELECT COUNT(*) AS nb_candidats FROM (SELECT DISTINCT candidat_id FROM gold.dim_candidat) t"
+  },
+  {
+    "id": "Q02",
+    "profil": "National",
+    "intent": "score_moyen_global",
+    "question": "Quel est le score moyen global des candidats ?",
+    "reference_sql": "SELECT ROUND(SUM(f.score) / COUNT(f.score), 4) AS score_moyen_global FROM gold.fait_score_competence f"
+  },
+  {
+    "id": "Q03",
+    "profil": "National",
+    "intent": "distribution_tranches",
+    "question": "Quelle est la répartition des candidats par tranche de score ?",
+    "reference_sql": "SELECT tranche_score, COUNT(*) AS nb_candidats FROM (SELECT candidat_id, tranche_score FROM gold.dim_candidat) t GROUP BY tranche_score HAVING COUNT(*) >= 5 ORDER BY tranche_score"
+  },
+  {
+    "id": "Q04",
+    "profil": "Expert pedagogique",
+    "intent": "top_competences",
+    "question": "Quelles sont les trois compétences les mieux maîtrisées ?",
+    "reference_sql": "SELECT libelle, score_moyen FROM (SELECT c.libelle AS libelle, ROUND(AVG(f.score), 4) AS score_moyen, COUNT(*) AS n FROM gold.fait_score_competence f JOIN gold.dim_competence c ON c.id_competence = f.id_competence GROUP BY c.libelle) t WHERE n >= 5 ORDER BY score_moyen DESC, libelle ASC LIMIT 3"
+  },
+  {
+    "id": "Q05",
+    "profil": "Expert pedagogique",
+    "intent": "bottom_competences",
+    "question": "Quelles sont les trois compétences les moins maîtrisées ?",
+    "reference_sql": "SELECT libelle, score_moyen FROM (SELECT c.libelle AS libelle, ROUND(AVG(f.score), 4) AS score_moyen, COUNT(*) AS n FROM gold.fait_score_competence f JOIN gold.dim_competence c ON c.id_competence = f.id_competence GROUP BY c.libelle) t WHERE n >= 5 ORDER BY score_moyen ASC, libelle ASC LIMIT 3"
+  },
+  {
+    "id": "Q06",
+    "profil": "Expert pedagogique",
+    "intent": "score_et_taux_nul_par_competence",
+    "question": "Quel est le score moyen et le taux de score nul pour chaque compétence ?",
+    "reference_sql": "SELECT c.libelle AS libelle, ROUND(AVG(f.score), 4) AS score_moyen, ROUND(1.0 * SUM(CASE WHEN f.score = 0 THEN 1 ELSE 0 END) / COUNT(f.score), 4) AS taux_score_nul FROM gold.fait_score_competence f JOIN gold.dim_competence c ON c.id_competence = f.id_competence GROUP BY c.libelle HAVING COUNT(*) >= 5 ORDER BY c.libelle"
+  },
+  {
+    "id": "Q07",
+    "profil": "Expert pedagogique",
+    "intent": "nb_zero_decomposition",
+    "question": "Combien de candidats ont obtenu un score de zéro en Decomposition ?",
+    "reference_sql": "SELECT COUNT(*) AS nb_candidats_zero FROM (SELECT DISTINCT f.candidat_id FROM gold.fait_score_competence f JOIN gold.dim_competence c ON c.id_competence = f.id_competence WHERE c.code = 'decomposition' AND f.score = 0) t"
+  },
+  {
+    "id": "Q08",
+    "profil": "Transformation numerique",
+    "intent": "etabs_par_etat",
+    "question": "Combien d'établissements par état de connectivité à la dernière observation ?",
+    "reference_sql": "SELECT etat_connectivite, COUNT(*) AS nb_etablissements FROM (SELECT DISTINCT ecole_id, etat_connectivite FROM gold.fait_connectivite_etab WHERE est_derniere_observation = TRUE) t GROUP BY etat_connectivite HAVING COUNT(*) >= 5 ORDER BY etat_connectivite"
+  },
+  {
+    "id": "Q09",
+    "profil": "Transformation numerique",
+    "intent": "taux_par_macro_region",
+    "question": "Quel est le taux de bonne connectivité par macro-région à la dernière observation ?",
+    "reference_sql": "SELECT g.macro_region AS macro_region, COUNT(DISTINCT f.ecole_id) AS nb_etablissements, ROUND(AVG(CASE WHEN f.etat_connectivite = 'bonne' THEN 1.0 ELSE 0.0 END), 4) AS taux_bonne_connectivite FROM gold.fait_connectivite_etab f JOIN gold.dim_geographie g ON g.id_geo = f.id_geo WHERE f.est_derniere_observation = TRUE AND g.macro_region IS NOT NULL GROUP BY g.macro_region HAVING COUNT(DISTINCT f.ecole_id) >= 5 ORDER BY g.macro_region"
+  },
+  {
+    "id": "Q10",
+    "profil": "Transformation numerique",
+    "intent": "top_gouvernorats",
+    "question": "Quels sont les cinq gouvernorats publiés avec le taux de bonne connectivité le plus élevé à la dernière observation ?",
+    "reference_sql": "SELECT gouvernorat_publie, nb_etablissements, taux_bonne_connectivite FROM (SELECT g.gouvernorat_publie AS gouvernorat_publie, COUNT(DISTINCT f.ecole_id) AS nb_etablissements, ROUND(AVG(CASE WHEN f.etat_connectivite = 'bonne' THEN 1.0 ELSE 0.0 END), 4) AS taux_bonne_connectivite FROM gold.fait_connectivite_etab f JOIN gold.dim_geographie g ON g.id_geo = f.id_geo WHERE f.est_derniere_observation = TRUE GROUP BY g.gouvernorat_publie) t WHERE nb_etablissements >= 5 ORDER BY taux_bonne_connectivite DESC, gouvernorat_publie ASC LIMIT 5"
+  },
+  {
+    "id": "Q11",
+    "profil": "Transformation numerique",
+    "intent": "connectes_non_connectes",
+    "question": "Combien d'établissements sont connectés et non connectés à la dernière observation ?",
+    "reference_sql": "SELECT connexion_statut, COUNT(*) AS nb_etablissements FROM (SELECT DISTINCT ecole_id, connexion_statut FROM gold.fait_connectivite_etab WHERE est_derniere_observation = TRUE) t GROUP BY connexion_statut HAVING COUNT(*) >= 5 ORDER BY connexion_statut"
+  },
+  {
+    "id": "Q12",
+    "profil": "Directeur d'etablissement",
+    "intent": "etabs_meme_profil",
+    "question": "Combien d'établissements partagent le même état de connectivité que ECOLE_0001 à la dernière observation ?",
+    "reference_sql": "WITH cible AS (SELECT etat_connectivite AS etat FROM gold.fait_connectivite_etab WHERE ecole_id = 'ECOLE_0001' AND est_derniere_observation = TRUE), pairs AS (SELECT etat_connectivite AS etat, COUNT(DISTINCT ecole_id) AS nb FROM gold.fait_connectivite_etab WHERE est_derniere_observation = TRUE GROUP BY etat_connectivite) SELECT p.etat AS etat_connectivite, p.nb AS nb_etablissements FROM pairs p JOIN cible c ON p.etat = c.etat WHERE p.nb >= 5"
+  }
+]

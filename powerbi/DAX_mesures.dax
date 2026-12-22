@@ -1,0 +1,145 @@
+// =====================================================================
+// Agentic BI - Mesures DAX certifiees (BR5)
+// Modele en etoile Gold - Aucune mesure ne doit etre recalculee ailleurs.
+// Regle de securite : k >= 5 etablissements, sinon BLANK().
+// =====================================================================
+
+// ---------- Profil 1 : Responsable national ----------
+Nb_Candidats = DISTINCTCOUNT ( Dim_Candidat[Candidat_Id] )
+
+Nb_Observations_Scores = COUNTROWS ( Fait_Score_Competence )
+
+Score_Moyen_Global =
+AVERAGE ( Fait_Score_Competence[Score] )
+
+Distribution_Scores_Candidats =
+VAR Tranches =
+    ADDCOLUMNS (
+        VALUES ( Dim_Candidat[Tranche_Score] ),
+        "@Nb", CALCULATE ( DISTINCTCOUNT ( Dim_Candidat[Candidat_Id] ) )
+    )
+RETURN
+    CONCATENATEX ( FILTER ( Tranches, [@Nb] >= 5 ), [Tranche_Score] & " : " & [@Nb], " | " )
+
+// ---------- Profil 3 : Expert pedagogique ----------
+Nb_Competences = DISTINCTCOUNT ( Dim_Competence[Code] )
+
+Score_Moyen_Competence =
+AVERAGE ( Fait_Score_Competence[Score] )
+
+Taux_Score_Nul_Par_Competence =
+DIVIDE (
+    CALCULATE ( COUNTROWS ( Fait_Score_Competence ), Fait_Score_Competence[Score] = 0 ),
+    COUNTROWS ( Fait_Score_Competence )
+)
+
+Meilleure_Competence =
+VAR T =
+    ADDCOLUMNS (
+        VALUES ( Dim_Competence[Libelle] ),
+        "@Score", CALCULATE ( AVERAGE ( Fait_Score_Competence[Score] ) )
+    )
+VAR MaxScore = MAXX ( T, [@Score] )
+RETURN
+    CONCATENATEX ( FILTER ( T, [@Score] = MaxScore ), [Libelle], ", " )
+
+Competence_Plus_Faible =
+VAR T =
+    ADDCOLUMNS (
+        VALUES ( Dim_Competence[Libelle] ),
+        "@Score", CALCULATE ( AVERAGE ( Fait_Score_Competence[Score] ) )
+    )
+VAR MinScore = MINX ( T, [@Score] )
+RETURN
+    CONCATENATEX ( FILTER ( T, [@Score] = MinScore ), [Libelle], ", " )
+
+// ---------- Profil 4 : Responsable transformation numerique ----------
+Nb_Etablissements = DISTINCTCOUNT ( Dim_Etablissement[Ecole_Id] )
+
+Nb_Etablissements_Securise =
+IF ( [Nb_Etablissements] < 5, BLANK (), [Nb_Etablissements] )
+
+Nb_Etablissements_Connectes =
+CALCULATE (
+    DISTINCTCOUNT ( Fait_Connectivite_Etab[Ecole_Id] ),
+    Fait_Connectivite_Etab[Est_Derniere_Observation] = TRUE (),
+    Fait_Connectivite_Etab[Connexion_Statut] = "connecté"
+)
+
+Nb_Etablissements_Non_Connectes =
+CALCULATE (
+    DISTINCTCOUNT ( Fait_Connectivite_Etab[Ecole_Id] ),
+    Fait_Connectivite_Etab[Est_Derniere_Observation] = TRUE (),
+    Fait_Connectivite_Etab[Connexion_Statut] = "non connecté"
+)
+
+Taux_Bonne_Connectivite =
+VAR Base =
+    CALCULATETABLE (
+        Fait_Connectivite_Etab,
+        Fait_Connectivite_Etab[Est_Derniere_Observation] = TRUE ()
+    )
+VAR NbEtabs = DISTINCTCOUNT ( Base[Ecole_Id] )
+RETURN
+    IF (
+        NbEtabs < 5,
+        BLANK (),
+        DIVIDE (
+            CALCULATE ( COUNTROWS ( Base ), Base[Etat_Connectivite] = "bonne" ),
+            COUNTROWS ( Base )
+        )
+    )
+
+Taux_Couverture_4G =
+VAR Base =
+    CALCULATETABLE (
+        Fait_Connectivite_Etab,
+        Fait_Connectivite_Etab[Est_Derniere_Observation] = TRUE ()
+    )
+VAR NbEtabs = DISTINCTCOUNT ( Base[Ecole_Id] )
+RETURN
+    IF (
+        NbEtabs < 5,
+        BLANK (),
+        DIVIDE (
+            CALCULATE ( COUNTROWS ( Base ), Base[Reseau_4G] = TRUE () ),
+            COUNTROWS ( Base )
+        )
+    )
+
+// Badge de fiabilite d'imputation propage au filtre actif (BR8)
+Taux_Imputation =
+DIVIDE (
+    CALCULATE ( COUNTROWS ( Fait_Connectivite_Etab ), Fait_Connectivite_Etab[Est_Impute] = TRUE () ),
+    COUNTROWS ( Fait_Connectivite_Etab )
+)
+
+Badge_Fiabilite_Imputation =
+SWITCH (
+    TRUE (),
+    [Taux_Imputation] < 0.05, "Vert - moins de 5 % impute",
+    [Taux_Imputation] <= 0.15, "Orange - 5 a 15 % impute",
+    "Alerte - plus de 15 % impute"
+)
+
+// ---------- Profil 2 : Directeur d'etablissement (RLS) ----------
+Profil_Connectivite_Etablissement =
+CONCATENATEX (
+    FILTER (
+        Fait_Connectivite_Etab,
+        Fait_Connectivite_Etab[Est_Derniere_Observation] = TRUE ()
+    ),
+    Fait_Connectivite_Etab[Etat_Connectivite],
+    ", "
+)
+
+Nb_Etablissements_Meme_Profil =
+VAR Profil = SELECTEDVALUE ( Dim_Etablissement[Etat_Connectivite_Recent] )
+VAR Nb =
+    CALCULATE (
+        DISTINCTCOUNT ( Fait_Connectivite_Etab[Ecole_Id] ),
+        Fait_Connectivite_Etab[Est_Derniere_Observation] = TRUE (),
+        Fait_Connectivite_Etab[Etat_Connectivite] = Profil
+    )
+RETURN
+    IF ( Nb < 5, BLANK (), Nb )

@@ -1,0 +1,66 @@
+{
+  "intents": [
+    {"id": "nb_zero_decomposition", "keywords": ["score de zéro en decomposition", "score zero en decomposition", "zéro en decomposition", "zero en decomposition"]},
+    {"id": "score_et_taux_nul_par_competence", "keywords": ["taux de score nul", "chaque compétence", "chaque competence", "taux de zéro par compétence"]},
+    {"id": "score_moyen_global", "keywords": ["score moyen global", "score moyen des candidats", "score moyen general"]},
+    {"id": "distribution_tranches", "keywords": ["répartition des candidats", "repartition des candidats", "tranche de score", "distribution des scores"]},
+    {"id": "top_competences", "keywords": ["mieux maîtrisées", "mieux maitrisees", "competences les mieux", "compétences les mieux"]},
+    {"id": "bottom_competences", "keywords": ["moins maîtrisées", "moins maitrisees", "competences les moins", "compétences les moins"]},
+    {"id": "taux_par_macro_region", "keywords": ["macro-région", "macro-region", "macro région", "par région", "par region"]},
+    {"id": "top_gouvernorats", "keywords": ["gouvernorats", "gouvernorat", "cinq"]},
+    {"id": "etabs_par_etat", "keywords": ["par état de connectivité", "par etat de connectivite", "état de connectivité", "etat de connectivite"]},
+    {"id": "connectes_non_connectes", "keywords": ["connectés et non connectés", "connectes et non connectes", "non connectés", "non connectes"]},
+    {"id": "etabs_meme_profil", "keywords": ["même état de connectivité que", "meme etat de connectivite que", "même profil", "meme profil"]},
+    {"id": "nb_candidats", "keywords": ["combien de candidats", "nombre de candidats", "candidats évalués", "candidats evalues"]}
+  ],
+  "queries": {
+    "nb_candidats": {
+      "sql": "SELECT COUNT(DISTINCT c.candidat_id) AS nb_candidats FROM gold.dim_candidat c",
+      "explication": "Comptage des candidats distincts de la campagne 2018."
+    },
+    "score_moyen_global": {
+      "sql": "SELECT ROUND(AVG(f.score), 4) AS score_moyen_global FROM gold.fait_score_competence f",
+      "explication": "Moyenne canonique de tous les scores de competence (grain candidat x competence)."
+    },
+    "distribution_tranches": {
+      "sql": "SELECT c.tranche_score, COUNT(DISTINCT c.candidat_id) AS nb_candidats FROM gold.dim_candidat c GROUP BY c.tranche_score HAVING COUNT(DISTINCT c.candidat_id) >= 5 ORDER BY c.tranche_score",
+      "explication": "Repartition des candidats par tranche de score individuel (groupes < 5 masques)."
+    },
+    "top_competences": {
+      "sql": "SELECT c.libelle, ROUND(AVG(f.score), 4) AS score_moyen FROM gold.fait_score_competence f JOIN gold.dim_competence c ON c.id_competence = f.id_competence GROUP BY c.libelle HAVING COUNT(*) >= 5 ORDER BY score_moyen DESC, c.libelle ASC LIMIT 3",
+      "explication": "Trois competences avec le score moyen le plus eleve."
+    },
+    "bottom_competences": {
+      "sql": "SELECT c.libelle, ROUND(AVG(f.score), 4) AS score_moyen FROM gold.fait_score_competence f JOIN gold.dim_competence c ON c.id_competence = f.id_competence GROUP BY c.libelle HAVING COUNT(*) >= 5 ORDER BY score_moyen ASC, c.libelle ASC LIMIT 3",
+      "explication": "Trois competences avec le score moyen le plus faible."
+    },
+    "score_et_taux_nul_par_competence": {
+      "sql": "SELECT c.libelle, ROUND(AVG(f.score), 4) AS score_moyen, ROUND(SUM(CASE WHEN f.score = 0 THEN 1 ELSE 0 END) * 1.0 / COUNT(f.score), 4) AS taux_score_nul FROM gold.fait_score_competence f JOIN gold.dim_competence c ON c.id_competence = f.id_competence GROUP BY c.libelle HAVING COUNT(*) >= 5 ORDER BY c.libelle",
+      "explication": "Score moyen et part de scores nuls pour chacune des 9 competences."
+    },
+    "nb_zero_decomposition": {
+      "sql": "SELECT COUNT(DISTINCT f.candidat_id) AS nb_candidats_zero FROM gold.fait_score_competence f JOIN gold.dim_competence c ON c.id_competence = f.id_competence WHERE c.code = 'decomposition' AND f.score = 0",
+      "explication": "Nombre de candidats ayant un score exactement nul en Decomposition."
+    },
+    "etabs_par_etat": {
+      "sql": "SELECT f.etat_connectivite, COUNT(DISTINCT f.ecole_id) AS nb_etablissements FROM gold.fait_connectivite_etab f WHERE f.est_derniere_observation = TRUE GROUP BY f.etat_connectivite HAVING COUNT(DISTINCT f.ecole_id) >= 5 ORDER BY f.etat_connectivite",
+      "explication": "Nombre d'etablissements par etat de connectivite (derniere observation, k >= 5)."
+    },
+    "taux_par_macro_region": {
+      "sql": "SELECT g.macro_region, COUNT(DISTINCT f.ecole_id) AS nb_etablissements, ROUND(AVG(CASE WHEN f.etat_connectivite = 'bonne' THEN 1.0 ELSE 0.0 END), 4) AS taux_bonne_connectivite FROM gold.fait_connectivite_etab f JOIN gold.dim_geographie g ON g.id_geo = f.id_geo WHERE f.est_derniere_observation = TRUE GROUP BY g.macro_region HAVING COUNT(DISTINCT f.ecole_id) >= 5 ORDER BY g.macro_region",
+      "explication": "Taux de bonne connectivite par macro-region (k >= 5)."
+    },
+    "top_gouvernorats": {
+      "sql": "SELECT g.gouvernorat_publie, COUNT(DISTINCT f.ecole_id) AS nb_etablissements, ROUND(AVG(CASE WHEN f.etat_connectivite = 'bonne' THEN 1.0 ELSE 0.0 END), 4) AS taux_bonne_connectivite FROM gold.fait_connectivite_etab f JOIN gold.dim_geographie g ON g.id_geo = f.id_geo WHERE f.est_derniere_observation = TRUE GROUP BY g.gouvernorat_publie HAVING COUNT(DISTINCT f.ecole_id) >= 5 ORDER BY taux_bonne_connectivite DESC, g.gouvernorat_publie ASC LIMIT 5",
+      "explication": "Top 5 des gouvernorats publies par taux de bonne connectivite (k >= 5)."
+    },
+    "connectes_non_connectes": {
+      "sql": "SELECT f.connexion_statut, COUNT(DISTINCT f.ecole_id) AS nb_etablissements FROM gold.fait_connectivite_etab f WHERE f.est_derniere_observation = TRUE GROUP BY f.connexion_statut HAVING COUNT(DISTINCT f.ecole_id) >= 5 ORDER BY f.connexion_statut",
+      "explication": "Nombre d'etablissements connectes et non connectes a la derniere observation."
+    },
+    "etabs_meme_profil": {
+      "sql": "SELECT f.etat_connectivite, COUNT(DISTINCT f.ecole_id) AS nb_etablissements FROM gold.fait_connectivite_etab f WHERE f.est_derniere_observation = TRUE AND f.etat_connectivite = (SELECT s.etat_connectivite FROM gold.fait_connectivite_etab s WHERE s.ecole_id = 'ECOLE_0001' AND s.est_derniere_observation = TRUE) GROUP BY f.etat_connectivite HAVING COUNT(DISTINCT f.ecole_id) >= 5",
+      "explication": "Profil de connectivite de ECOLE_0001 et nombre d'etablissements partageant ce profil (k >= 5)."
+    }
+  }
+}

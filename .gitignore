@@ -1,0 +1,17 @@
+# Secrets et zone protégée — ne jamais committer
+.env
+.freebuff/
+data/protected/
+data/raw/
+data/staging/
+.cloud-attachments/
+outputs/
+.venv/
+frontend/node_modules/
+frontend/dist/
+docs/scenario_A_resultats.md
+docs/benchmark_nl2sql.md
+docs/rapport_final.md
+*.pyc
+__pycache__/
+.pytest_cache/
