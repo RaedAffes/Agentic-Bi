@@ -8,7 +8,7 @@ la documentation de soutenance.
 
 Le tableau de bord React/FastAPI peut également piloter le pipeline Databricks
 Serverless avec le profil OAuth `agentic-bi`; il inclut **Ask BI (NLQ)** pour
-interroger les tables Gold distantes sans clé LLM.
+interroger les tables Gold distantes sans clé LLM. 
 
 > **Données** : scores BEBRAS 2018 (6 902 candidats × 9 compétences) et fichier de
 > connectivité des établissements (196 lignes). Toutes les tables de la zone agents
